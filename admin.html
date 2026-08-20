@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html class="light" lang="es"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Panel Admin | Nissan APEX</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
+<script id="tailwind-config" src="js/tailwind-config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  .material-symbols-outlined { font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24; display: inline-block; line-height: 1; }
+  .zebra-table tr:nth-child(even) { background-color: #f5f5f5; }
+  body { min-height: max(884px, 100dvh); }
+</style>
+</head>
+<body class="bg-background text-on-background font-body-md min-h-screen">
+<header class="w-full top-0 sticky z-40 bg-on-surface text-surface flex items-center justify-between px-container-margin-mobile py-base md:px-container-margin-desktop">
+  <div class="flex items-center gap-sm">
+    <h1 class="font-headline-sm text-headline-sm uppercase tracking-wider font-bold text-primary">NISSAN APEX</h1>
+    <span class="text-label-sm uppercase bg-primary text-on-primary px-sm py-xs rounded-full">Admin</span>
+  </div>
+  <div class="flex items-center gap-md">
+    <a class="text-secondary-fixed-dim font-label-md uppercase hover:text-surface" href="index.html">Vista Estudiante</a>
+    <button id="logoutBtn" class="text-secondary-fixed-dim font-label-md uppercase hover:text-surface">Salir</button>
+  </div>
+</header>
+
+<main class="max-w-7xl mx-auto px-container-margin-mobile py-md md:px-container-margin-desktop md:py-xl">
+  <!-- Stats -->
+  <div id="statsGrid" class="grid grid-cols-2 md:grid-cols-4 gap-gutter mb-lg"></div>
+
+  <!-- Tabs -->
+  <div class="flex gap-sm mb-md border-b border-outline-variant">
+    <button data-tab="courses" class="tab-btn px-md py-sm font-label-md uppercase border-b-2 border-primary text-primary">Cursos</button>
+    <button data-tab="students" class="tab-btn px-md py-sm font-label-md uppercase border-b-2 border-transparent text-secondary">Estudiantes</button>
+  </div>
+
+  <!-- Courses tab -->
+  <div id="tab-courses">
+    <div class="flex justify-between items-center mb-md">
+      <h3 class="font-headline-sm text-headline-sm">Gestión de Cursos</h3>
+      <button id="newCourseBtn" class="bg-primary text-on-primary font-label-md uppercase px-md py-sm rounded-lg hover:opacity-90 flex items-center gap-xs">
+        <span class="material-symbols-outlined text-base">add</span> Nuevo Curso
+      </button>
+    </div>
+    <div id="coursesList" class="space-y-sm"></div>
+  </div>
+
+  <!-- Students tab -->
+  <div id="tab-students" class="hidden">
+    <h3 class="font-headline-sm text-headline-sm mb-md">Estudiantes Registrados</h3>
+    <div class="bg-surface-container-lowest border border-outline-variant rounded-xl overflow-x-auto">
+      <table class="w-full text-left zebra-table border-collapse">
+        <thead>
+          <tr class="border-b border-outline-variant bg-surface-container-high">
+            <th class="py-sm px-md font-label-md uppercase">Nombre</th>
+            <th class="py-sm px-md font-label-md uppercase">XP</th>
+            <th class="py-sm px-md font-label-md uppercase">Cursos Activos</th>
+            <th class="py-sm px-md font-label-md uppercase">Certificaciones</th>
+            <th class="py-sm px-md font-label-md uppercase text-right">Registrado</th>
+          </tr>
+        </thead>
+        <tbody id="studentsBody"></tbody>
+      </table>
+    </div>
+  </div>
+</main>
+
+<!-- New/Edit Course Modal -->
+<div id="courseModal" class="fixed inset-0 z-[70] bg-black/60 hidden items-center justify-center px-container-margin-mobile">
+  <div class="bg-surface-container-lowest rounded-xl max-w-lg w-full p-md">
+    <h3 class="font-headline-md text-headline-md mb-md">Nuevo Curso</h3>
+    <form id="courseForm" class="space-y-sm">
+      <div>
+        <label class="block text-label-sm uppercase text-secondary mb-xs">Título</label>
+        <input id="cfTitle" required class="w-full border border-outline rounded px-sm py-sm outline-none focus:border-primary"/>
+      </div>
+      <div>
+        <label class="block text-label-sm uppercase text-secondary mb-xs">Subtítulo</label>
+        <input id="cfSubtitle" class="w-full border border-outline rounded px-sm py-sm outline-none focus:border-primary"/>
+      </div>
+      <div>
+        <label class="block text-label-sm uppercase text-secondary mb-xs">Descripción</label>
+        <textarea id="cfDesc" rows="3" class="w-full border border-outline rounded px-sm py-sm outline-none focus:border-primary"></textarea>
+      </div>
+      <div class="flex items-center gap-sm">
+        <input type="checkbox" id="cfCert" class="rounded"/>
+        <label for="cfCert" class="text-label-sm">Otorga certificación</label>
+      </div>
+      <div class="flex gap-sm pt-sm">
+        <button type="button" id="cancelCourseBtn" class="flex-1 border-2 border-on-surface text-on-surface font-label-md uppercase py-sm rounded-lg">Cancelar</button>
+        <button type="submit" class="flex-1 bg-primary text-on-primary font-label-md uppercase py-sm rounded-lg">Guardar</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script src="js/supabase-client.js"></script>
+<script>
+(async () => {
+  const session = await requireSession({ adminOnly: true });
+  if (!session) return;
+
+  // Tabs
+  document.querySelectorAll('.tab-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.tab-btn').forEach(b => { b.classList.remove('border-primary','text-primary'); b.classList.add('border-transparent','text-secondary'); });
+      btn.classList.add('border-primary','text-primary'); btn.classList.remove('border-transparent','text-secondary');
+      document.getElementById('tab-courses').classList.add('hidden');
+      document.getElementById('tab-students').classList.add('hidden');
+      document.getElementById('tab-' + btn.dataset.tab).classList.remove('hidden');
+    });
+  });
+
+  document.getElementById('logoutBtn').addEventListener('click', signOut);
+
+  // Stats
+  const [{ count: studentCount }, { count: courseCount }, { count: certCount }, { data: xpAgg }] = await Promise.all([
+    supabase.from('profiles').select('*', { count: 'exact', head: true }).eq('role', 'student'),
+    supabase.from('courses').select('*', { count: 'exact', head: true }),
+    supabase.from('certifications').select('*', { count: 'exact', head: true }),
+    supabase.from('profiles').select('xp').eq('role', 'student')
+  ]);
+  const totalXp = (xpAgg || []).reduce((s, p) => s + p.xp, 0);
+  document.getElementById('statsGrid').innerHTML = `
+    ${statCard('group', studentCount || 0, 'Estudiantes')}
+    ${statCard('school', courseCount || 0, 'Cursos')}
+    ${statCard('verified', certCount || 0, 'Certificaciones')}
+    ${statCard('bolt', totalXp, 'XP Total Generado')}
+  `;
+  function statCard(icon, value, label) {
+    return `<div class="bg-surface-container-lowest border border-outline-variant rounded-xl p-md">
+      <span class="material-symbols-outlined text-primary text-3xl">${icon}</span>
+      <div class="font-headline-md text-headline-md mt-xs">${value}</div>
+      <div class="text-label-sm text-secondary uppercase">${label}</div>
+    </div>`;
+  }
+
+  // Courses list
+  async function loadCourses() {
+    const { data: courses } = await supabase.from('courses').select('*, categories(name), modules(id)').order('sort_order');
+    document.getElementById('coursesList').innerHTML = (courses || []).map(c => `
+      <div class="flex items-center justify-between p-sm bg-surface-container-lowest border border-outline-variant rounded-lg">
+        <div>
+          <h4 class="font-label-md text-on-surface">${c.title} ${c.is_certification ? '<span class=\"text-primary text-label-sm\">★ Certificación</span>' : ''}</h4>
+          <p class="text-label-sm text-secondary">${c.modules.length} módulos · ${c.is_published ? 'Publicado' : 'Borrador'}</p>
+        </div>
+        <a href="admin-curso.html?id=${c.id}" class="text-label-sm font-bold text-primary uppercase hover:underline">Editar módulos</a>
+      </div>
+    `).join('');
+  }
+  await loadCourses();
+
+  // New course modal
+  const modal = document.getElementById('courseModal');
+  document.getElementById('newCourseBtn').addEventListener('click', () => { modal.classList.remove('hidden'); modal.classList.add('flex'); });
+  document.getElementById('cancelCourseBtn').addEventListener('click', () => { modal.classList.add('hidden'); modal.classList.remove('flex'); });
+  document.getElementById('courseForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const { error } = await supabase.from('courses').insert({
+      title: document.getElementById('cfTitle').value,
+      subtitle: document.getElementById('cfSubtitle').value,
+      description: document.getElementById('cfDesc').value,
+      is_certification: document.getElementById('cfCert').checked,
+      created_by: session.user.id
+    });
+    if (error) { alert('Error: ' + error.message); return; }
+    modal.classList.add('hidden'); modal.classList.remove('flex');
+    document.getElementById('courseForm').reset();
+    await loadCourses();
+  });
+
+  // Students table
+  const { data: students } = await supabase.from('profiles').select('*').eq('role', 'student').order('xp', { ascending: false });
+  const studentIds = (students || []).map(s => s.id);
+  const { data: enrollments } = await supabase.from('enrollments').select('student_id').in('student_id', studentIds).neq('status', 'completado');
+  const { data: certs } = await supabase.from('certifications').select('student_id').in('student_id', studentIds);
+  const enrollCountMap = {}, certCountMap = {};
+  (enrollments || []).forEach(e => enrollCountMap[e.student_id] = (enrollCountMap[e.student_id] || 0) + 1);
+  (certs || []).forEach(c => certCountMap[c.student_id] = (certCountMap[c.student_id] || 0) + 1);
+
+  document.getElementById('studentsBody').innerHTML = (students || []).map(s => `
+    <tr>
+      <td class="py-sm px-md font-bold">${s.full_name}</td>
+      <td class="py-sm px-md text-primary font-bold">${s.xp}</td>
+      <td class="py-sm px-md">${enrollCountMap[s.id] || 0}</td>
+      <td class="py-sm px-md">${certCountMap[s.id] || 0}</td>
+      <td class="py-sm px-md text-right text-secondary text-label-sm">${new Date(s.created_at).toLocaleDateString('es-MX')}</td>
+    </tr>
+  `).join('') || '<tr><td class="py-sm px-md text-secondary" colspan="5">Aún no hay estudiantes registrados.</td></tr>';
+})();
+</script>
+</body></html>

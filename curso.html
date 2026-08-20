@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html class="light" lang="es"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Curso | Nissan APEX</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
+<script id="tailwind-config" src="js/tailwind-config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  .material-symbols-outlined { font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24; display: inline-block; line-height: 1; }
+  body { min-height: max(884px, 100dvh); }
+</style>
+</head>
+<body class="bg-background text-on-background font-body-md min-h-screen pb-24 md:pb-0">
+
+<header class="w-full top-0 sticky z-40 bg-surface border-b border-outline-variant flex items-center gap-sm px-container-margin-mobile py-base md:px-container-margin-desktop">
+  <a href="catalogo.html" class="p-xs hover:bg-surface-container-low transition-colors rounded-full active:opacity-80">
+    <span class="material-symbols-outlined text-primary">arrow_back</span>
+  </a>
+  <h1 class="font-headline-sm text-headline-sm uppercase tracking-wider font-bold text-primary">NISSAN APEX</h1>
+</header>
+
+<main class="max-w-4xl mx-auto px-container-margin-mobile py-md md:px-container-margin-desktop md:py-xl">
+  <div id="courseHeader">
+    <p class="text-secondary text-label-sm">Cargando curso...</p>
+  </div>
+
+  <div id="moduleList" class="mt-lg space-y-sm"></div>
+</main>
+
+<!-- Lesson modal -->
+<div id="lessonModal" class="fixed inset-0 z-[70] bg-black/60 hidden items-center justify-center px-container-margin-mobile">
+  <div class="bg-surface-container-lowest rounded-xl max-w-2xl w-full max-h-[85vh] overflow-y-auto p-md relative">
+    <button id="closeLessonBtn" class="absolute top-sm right-sm p-xs hover:bg-surface-container-low rounded-full">
+      <span class="material-symbols-outlined">close</span>
+    </button>
+    <h3 id="lessonTitle" class="font-headline-md text-headline-md pr-lg"></h3>
+    <p id="lessonMeta" class="text-label-sm text-secondary mt-xs uppercase"></p>
+    <div id="lessonBody" class="text-body-md mt-md leading-relaxed"></div>
+    <div id="quizArea" class="mt-md space-y-md hidden"></div>
+    <button id="completeBtn" class="mt-lg w-full bg-primary text-on-primary font-label-md uppercase py-sm rounded-lg hover:opacity-90 transition-all active:scale-95">
+      Marcar como completado
+    </button>
+  </div>
+</div>
+
+<script src="js/supabase-client.js"></script>
+<script>
+(async () => {
+  const session = await requireSession();
+  if (!session) return;
+  const { user } = session;
+
+  const params = new URLSearchParams(window.location.search);
+  const courseId = params.get('id');
+  if (!courseId) { window.location.href = 'catalogo.html'; return; }
+
+  const { data: course } = await supabase.from('courses').select('*, categories(name)').eq('id', courseId).single();
+  const { data: modules } = await supabase.from('modules').select('*').eq('course_id', courseId).order('sort_order');
+  const { data: progress } = await supabase.from('module_progress').select('module_id, completed').eq('student_id', user.id);
+  const completedSet = new Set((progress || []).filter(p => p.completed).map(p => p.module_id));
+
+  document.getElementById('courseHeader').innerHTML = `
+    <span class="text-primary font-label-md uppercase tracking-widest">${course.categories?.name || ''}</span>
+    <h2 class="font-headline-md text-headline-md mt-xs">${course.title}</h2>
+    <p class="text-body-md text-secondary mt-sm">${course.description || ''}</p>
+  `;
+
+  let unlockedIndex = 0;
+  for (let i = 0; i < modules.length; i++) {
+    if (completedSet.has(modules[i].id)) unlockedIndex = i + 1;
+  }
+
+  const listEl = document.getElementById('moduleList');
+  listEl.innerHTML = modules.map((m, i) => {
+    const done = completedSet.has(m.id);
+    const locked = i > unlockedIndex;
+    const stateClasses = done
+      ? 'border-primary bg-primary-fixed/20'
+      : locked
+        ? 'border-outline-variant opacity-50 cursor-not-allowed'
+        : 'border-outline-variant hover:border-primary cursor-pointer';
+    const icon = done ? 'check_circle' : locked ? 'lock' : 'play_circle';
+    const iconFill = done ? "style=\"font-variation-settings: 'FILL' 1;\"" : '';
+    return `
+      <div data-idx="${i}" data-locked="${locked}" class="module-item flex items-center gap-md p-sm bg-surface rounded-lg border ${stateClasses} transition-colors">
+        <span class="material-symbols-outlined text-3xl ${done ? 'text-primary' : locked ? 'text-outline' : 'text-primary'}" ${iconFill}>${icon}</span>
+        <div class="flex-grow">
+          <h4 class="font-label-md text-on-surface">${m.title}</h4>
+          <div class="flex items-center gap-base mt-xs">
+            <span class="text-label-sm text-secondary">${m.duration_minutes} min</span>
+            <span class="w-1 h-1 bg-outline-variant rounded-full"></span>
+            <span class="text-label-sm text-primary font-bold">+${m.xp_reward} XP</span>
+          </div>
+        </div>
+      </div>`;
+  }).join('');
+
+  const modal = document.getElementById('lessonModal');
+  let currentModule = null;
+
+  listEl.querySelectorAll('.module-item').forEach(el => {
+    el.addEventListener('click', () => {
+      if (el.dataset.locked === 'true') return;
+      currentModule = modules[parseInt(el.dataset.idx)];
+      openLesson(currentModule);
+    });
+  });
+
+  async function openLesson(m) {
+    document.getElementById('lessonTitle').textContent = m.title;
+    document.getElementById('lessonMeta').textContent = `${m.duration_minutes} min · +${m.xp_reward} XP`;
+    document.getElementById('lessonBody').textContent = m.content || 'Contenido de la lección.';
+    const alreadyDone = completedSet.has(m.id);
+    const btn = document.getElementById('completeBtn');
+    btn.textContent = alreadyDone ? 'Lección completada ✓' : 'Marcar como completado';
+    btn.disabled = alreadyDone;
+    btn.classList.toggle('opacity-50', alreadyDone);
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+  }
+
+  document.getElementById('closeLessonBtn').addEventListener('click', () => {
+    modal.classList.add('hidden'); modal.classList.remove('flex');
+  });
+
+  document.getElementById('completeBtn').addEventListener('click', async () => {
+    if (!currentModule || completedSet.has(currentModule.id)) return;
+    const { data, error } = await supabase.rpc('complete_module', { p_module_id: currentModule.id });
+    if (error) { alert('Error al guardar el progreso: ' + error.message); return; }
+    modal.classList.add('hidden'); modal.classList.remove('flex');
+    window.location.reload();
+  });
+})();
+</script>
+</body></html>

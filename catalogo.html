@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html class="light" lang="es"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Catálogo | Nissan APEX</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
+<script id="tailwind-config" src="js/tailwind-config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  .material-symbols-outlined { font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24; display: inline-block; line-height: 1; }
+  .bento-card { transition: transform 0.2s ease, box-shadow 0.2s ease; }
+  .bento-card:hover { transform: translateY(-4px); box-shadow: 0px 4px 20px rgba(0,0,0,0.05); }
+  body { min-height: max(884px, 100dvh); }
+</style>
+</head>
+<body class="bg-background text-on-background font-body-md min-h-screen pb-24 md:pb-0">
+
+<header class="w-full top-0 sticky z-40 bg-surface border-b border-outline-variant flex items-center justify-between px-container-margin-mobile py-base md:px-container-margin-desktop">
+  <div class="flex items-center gap-sm">
+    <h1 class="font-headline-sm text-headline-sm uppercase tracking-wider font-bold text-primary">NISSAN APEX</h1>
+  </div>
+  <div class="flex items-center gap-md">
+    <div class="hidden md:flex gap-md">
+      <a class="text-secondary font-label-md uppercase hover:bg-surface-container-low transition-colors" href="index.html">Panel</a>
+      <a class="text-primary font-bold font-label-md uppercase" href="catalogo.html">Catálogo</a>
+      <a id="adminLink" class="hidden text-secondary font-label-md uppercase hover:bg-surface-container-low transition-colors" href="admin.html">Admin</a>
+    </div>
+    <div id="avatarWrap" class="w-10 h-10 rounded-full overflow-hidden border border-outline shadow-sm bg-primary text-on-primary flex items-center justify-center font-bold text-label-sm cursor-pointer" onclick="window.location.href='perfil.html'"></div>
+  </div>
+</header>
+
+<main class="max-w-7xl mx-auto px-container-margin-mobile py-md md:px-container-margin-desktop md:py-xl">
+  <section class="mb-lg">
+    <h2 class="font-headline-md text-headline-md">Catálogo de Aprendizaje</h2>
+    <p id="courseCount" class="text-body-md text-secondary mt-xs">Cargando...</p>
+  </section>
+
+  <div id="categoryFilters" class="flex gap-sm mb-lg flex-wrap"></div>
+
+  <div id="courseGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-gutter"></div>
+</main>
+
+<nav class="md:hidden fixed bottom-0 left-0 w-full z-50 flex justify-around items-center px-gutter py-sm bg-surface border-t border-outline-variant shadow-sm">
+  <a class="flex flex-col items-center justify-center text-secondary px-sm py-xs" href="index.html">
+    <span class="material-symbols-outlined">dashboard</span><span class="font-label-sm text-label-sm uppercase">Panel</span>
+  </a>
+  <a class="flex flex-col items-center justify-center text-primary font-bold bg-primary-fixed rounded-full px-sm py-xs scale-110" href="catalogo.html">
+    <span class="material-symbols-outlined">school</span><span class="font-label-sm text-label-sm uppercase">Cursos</span>
+  </a>
+  <a class="flex flex-col items-center justify-center text-secondary px-sm py-xs" href="ranking.html">
+    <span class="material-symbols-outlined">leaderboard</span><span class="font-label-sm text-label-sm uppercase">Ranking</span>
+  </a>
+  <a class="flex flex-col items-center justify-center text-secondary px-sm py-xs" href="perfil.html">
+    <span class="material-symbols-outlined">person</span><span class="font-label-sm text-label-sm uppercase">Perfil</span>
+  </a>
+</nav>
+
+<script src="js/supabase-client.js"></script>
+<script>
+(async () => {
+  const session = await requireSession();
+  if (!session) return;
+  const { user, profile } = session;
+  document.getElementById('avatarWrap').textContent = initials(profile.full_name);
+  if (profile.role === 'admin') document.getElementById('adminLink').classList.remove('hidden');
+
+  const { data: courses } = await supabase
+    .from('courses')
+    .select('*, categories(name, icon), modules(id)')
+    .eq('is_published', true)
+    .order('sort_order');
+
+  const { data: enrollments } = await supabase.from('enrollments').select('course_id, status, progress_pct').eq('student_id', user.id);
+  const enrollMap = {};
+  (enrollments || []).forEach(e => enrollMap[e.course_id] = e);
+
+  document.getElementById('courseCount').textContent = `${courses.length} cursos disponibles`;
+
+  const cats = [...new Map(courses.map(c => [c.categories?.name, c.categories])).entries()].filter(([k]) => k);
+  document.getElementById('categoryFilters').innerHTML = cats.map(([name, cat]) => `
+    <span class="flex items-center gap-xs px-md py-sm bg-surface-container-lowest border border-outline-variant rounded-full text-label-sm">
+      <span class="material-symbols-outlined text-primary text-base">${cat.icon}</span> ${name}
+    </span>
+  `).join('');
+
+  document.getElementById('courseGrid').innerHTML = courses.map(c => {
+    const enr = enrollMap[c.id];
+    const status = enr ? (enr.status === 'completado' ? 'COMPLETADO' : `${enr.progress_pct}% completado`) : '0% completado';
+    const badge = c.is_certification ? `<span class="absolute top-sm right-sm bg-primary text-on-primary text-label-sm uppercase px-sm py-xs rounded-full flex items-center gap-1"><span class="material-symbols-outlined text-sm">verified</span>Certificado</span>` : '';
+    return `
+    <a href="curso.html?id=${c.id}" class="bento-card bg-surface-container-lowest border border-outline-variant rounded-xl overflow-hidden flex flex-col">
+      <div class="h-40 bg-surface-container-highest flex items-center justify-center relative">
+        <span class="material-symbols-outlined text-secondary text-6xl">${c.categories?.icon || 'directions_car'}</span>
+        ${badge}
+      </div>
+      <div class="p-md flex flex-col gap-xs flex-grow">
+        <h3 class="font-label-md text-on-surface text-lg">${c.title}</h3>
+        <p class="text-label-sm text-secondary uppercase">${c.subtitle || ''} · ${status}</p>
+        <span class="mt-auto pt-sm text-label-sm font-bold text-primary uppercase">${enr ? (enr.status === 'completado' ? 'Repasar' : 'Continuar') : 'Estudiar'}</span>
+      </div>
+    </a>`;
+  }).join('');
+})();
+</script>
+</body></html>

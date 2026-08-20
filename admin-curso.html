@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html class="light" lang="es"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Editar Curso | Nissan APEX Admin</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
+<script id="tailwind-config" src="js/tailwind-config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  .material-symbols-outlined { font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24; display: inline-block; line-height: 1; }
+  body { min-height: max(884px, 100dvh); }
+</style>
+</head>
+<body class="bg-background text-on-background font-body-md min-h-screen">
+<header class="w-full top-0 sticky z-40 bg-on-surface text-surface flex items-center gap-sm px-container-margin-mobile py-base md:px-container-margin-desktop">
+  <a href="admin.html" class="p-xs hover:bg-white/10 rounded-full"><span class="material-symbols-outlined text-primary">arrow_back</span></a>
+  <h1 class="font-headline-sm text-headline-sm uppercase tracking-wider font-bold text-primary">NISSAN APEX</h1>
+  <span class="text-label-sm uppercase bg-primary text-on-primary px-sm py-xs rounded-full">Admin</span>
+</header>
+
+<main class="max-w-3xl mx-auto px-container-margin-mobile py-md md:px-container-margin-desktop md:py-xl">
+  <div id="courseTitleWrap" class="mb-lg">
+    <p class="text-secondary text-label-sm">Cargando...</p>
+  </div>
+
+  <div class="flex justify-between items-center mb-md">
+    <h3 class="font-headline-sm text-headline-sm">Módulos / Lecciones</h3>
+    <button id="newModuleBtn" class="bg-primary text-on-primary font-label-md uppercase px-md py-sm rounded-lg hover:opacity-90 flex items-center gap-xs">
+      <span class="material-symbols-outlined text-base">add</span> Nuevo Módulo
+    </button>
+  </div>
+  <div id="modulesList" class="space-y-sm"></div>
+</main>
+
+<div id="moduleModal" class="fixed inset-0 z-[70] bg-black/60 hidden items-center justify-center px-container-margin-mobile">
+  <div class="bg-surface-container-lowest rounded-xl max-w-lg w-full p-md max-h-[85vh] overflow-y-auto">
+    <h3 class="font-headline-md text-headline-md mb-md">Módulo</h3>
+    <form id="moduleForm" class="space-y-sm">
+      <input type="hidden" id="mfId"/>
+      <div>
+        <label class="block text-label-sm uppercase text-secondary mb-xs">Título</label>
+        <input id="mfTitle" required class="w-full border border-outline rounded px-sm py-sm outline-none focus:border-primary"/>
+      </div>
+      <div>
+        <label class="block text-label-sm uppercase text-secondary mb-xs">Contenido de la lección</label>
+        <textarea id="mfContent" rows="5" class="w-full border border-outline rounded px-sm py-sm outline-none focus:border-primary"></textarea>
+      </div>
+      <div class="grid grid-cols-2 gap-sm">
+        <div>
+          <label class="block text-label-sm uppercase text-secondary mb-xs">Duración (min)</label>
+          <input type="number" id="mfDuration" value="10" min="1" class="w-full border border-outline rounded px-sm py-sm outline-none focus:border-primary"/>
+        </div>
+        <div>
+          <label class="block text-label-sm uppercase text-secondary mb-xs">XP</label>
+          <input type="number" id="mfXp" value="20" min="1" class="w-full border border-outline rounded px-sm py-sm outline-none focus:border-primary"/>
+        </div>
+      </div>
+      <div class="flex gap-sm pt-sm">
+        <button type="button" id="cancelModuleBtn" class="flex-1 border-2 border-on-surface text-on-surface font-label-md uppercase py-sm rounded-lg">Cancelar</button>
+        <button type="submit" class="flex-1 bg-primary text-on-primary font-label-md uppercase py-sm rounded-lg">Guardar</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script src="js/supabase-client.js"></script>
+<script>
+(async () => {
+  const session = await requireSession({ adminOnly: true });
+  if (!session) return;
+
+  const courseId = new URLSearchParams(window.location.search).get('id');
+  if (!courseId) { window.location.href = 'admin.html'; return; }
+
+  const { data: course } = await supabase.from('courses').select('*').eq('id', courseId).single();
+  document.getElementById('courseTitleWrap').innerHTML = `
+    <span class="text-primary font-label-md uppercase tracking-widest">Editando</span>
+    <h2 class="font-headline-md text-headline-md mt-xs">${course.title}</h2>
+  `;
+
+  async function loadModules() {
+    const { data: modules } = await supabase.from('modules').select('*').eq('course_id', courseId).order('sort_order');
+    document.getElementById('modulesList').innerHTML = (modules || []).map((m, i) => `
+      <div class="flex items-center justify-between p-sm bg-surface-container-lowest border border-outline-variant rounded-lg">
+        <div>
+          <h4 class="font-label-md text-on-surface">${i + 1}. ${m.title}</h4>
+          <p class="text-label-sm text-secondary">${m.duration_minutes} min · +${m.xp_reward} XP</p>
+        </div>
+        <div class="flex gap-sm">
+          <button data-id="${m.id}" class="edit-module-btn text-label-sm font-bold text-primary uppercase hover:underline">Editar</button>
+          <button data-id="${m.id}" class="delete-module-btn text-label-sm font-bold text-error uppercase hover:underline">Eliminar</button>
+        </div>
+      </div>
+    `).join('') || '<p class="text-secondary text-label-sm">Aún no hay módulos. Crea el primero.</p>';
+
+    document.querySelectorAll('.edit-module-btn').forEach(btn => btn.addEventListener('click', () => openModuleModal(modules.find(m => m.id === btn.dataset.id))));
+    document.querySelectorAll('.delete-module-btn').forEach(btn => btn.addEventListener('click', async () => {
+      if (!confirm('¿Eliminar este módulo? Esto también borrará el progreso de los estudiantes en él.')) return;
+      await supabase.from('modules').delete().eq('id', btn.dataset.id);
+      await loadModules();
+    }));
+    return modules || [];
+  }
+  let currentModules = await loadModules();
+
+  const modal = document.getElementById('moduleModal');
+  function openModuleModal(m) {
+    document.getElementById('mfId').value = m ? m.id : '';
+    document.getElementById('mfTitle').value = m ? m.title : '';
+    document.getElementById('mfContent').value = m ? (m.content || '') : '';
+    document.getElementById('mfDuration').value = m ? m.duration_minutes : 10;
+    document.getElementById('mfXp').value = m ? m.xp_reward : 20;
+    modal.classList.remove('hidden'); modal.classList.add('flex');
+  }
+  document.getElementById('newModuleBtn').addEventListener('click', () => openModuleModal(null));
+  document.getElementById('cancelModuleBtn').addEventListener('click', () => { modal.classList.add('hidden'); modal.classList.remove('flex'); });
+
+  document.getElementById('moduleForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const id = document.getElementById('mfId').value;
+    const payload = {
+      title: document.getElementById('mfTitle').value,
+      content: document.getElementById('mfContent').value,
+      duration_minutes: parseInt(document.getElementById('mfDuration').value),
+      xp_reward: parseInt(document.getElementById('mfXp').value),
+    };
+    let error;
+    if (id) {
+      ({ error } = await supabase.from('modules').update(payload).eq('id', id));
+    } else {
+      payload.course_id = courseId;
+      payload.sort_order = currentModules.length;
+      ({ error } = await supabase.from('modules').insert(payload));
+    }
+    if (error) { alert('Error: ' + error.message); return; }
+    modal.classList.add('hidden'); modal.classList.remove('flex');
+    document.getElementById('moduleForm').reset();
+    currentModules = await loadModules();
+  });
+})();
+</script>
+</body></html>

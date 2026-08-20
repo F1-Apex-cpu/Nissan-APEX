@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html class="light" lang="es"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Nissan APEX | Panel del Consultor</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
+<script id="tailwind-config" src="js/tailwind-config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  .material-symbols-outlined { font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24; display: inline-block; line-height: 1; }
+  .zebra-table tr:nth-child(even) { background-color: #f5f5f5; }
+  .bento-card { transition: transform 0.2s ease, box-shadow 0.2s ease; }
+  .bento-card:hover { transform: translateY(-4px); box-shadow: 0px 4px 20px rgba(0,0,0,0.05); }
+  body { min-height: max(884px, 100dvh); }
+</style>
+</head>
+<body class="bg-background text-on-background font-body-md min-h-screen pb-24 md:pb-0">
+
+<header class="w-full top-0 sticky z-40 bg-surface border-b border-outline-variant flex items-center justify-between px-container-margin-mobile py-base md:px-container-margin-desktop">
+  <div class="flex items-center gap-sm">
+    <button id="menuBtn" class="p-xs hover:bg-surface-container-low transition-colors rounded-full active:opacity-80">
+      <span class="material-symbols-outlined text-primary">menu</span>
+    </button>
+    <h1 class="font-headline-sm text-headline-sm uppercase tracking-wider font-bold text-primary">NISSAN APEX</h1>
+  </div>
+  <div class="flex items-center gap-md">
+    <div class="hidden md:flex gap-md">
+      <a class="text-primary font-bold font-label-md uppercase" href="index.html">Panel</a>
+      <a class="text-secondary font-label-md uppercase hover:bg-surface-container-low transition-colors" href="catalogo.html">Catálogo</a>
+      <a id="adminLink" class="hidden text-secondary font-label-md uppercase hover:bg-surface-container-low transition-colors" href="admin.html">Admin</a>
+    </div>
+    <div id="avatarWrap" class="w-10 h-10 rounded-full overflow-hidden border border-outline shadow-sm bg-primary text-on-primary flex items-center justify-center font-bold text-label-sm cursor-pointer" onclick="window.location.href='perfil.html'"></div>
+  </div>
+</header>
+
+<main class="max-w-7xl mx-auto px-container-margin-mobile py-md md:px-container-margin-desktop md:py-xl">
+  <section class="mb-lg">
+    <h2 id="welcomeName" class="font-display-lg-mobile md:font-display-lg text-display-lg-mobile md:text-display-lg text-on-surface">Hola.</h2>
+    <p id="welcomeXp" class="text-body-lg text-secondary mt-xs"></p>
+  </section>
+
+  <div class="grid grid-cols-1 md:grid-cols-12 gap-gutter">
+    <!-- Next Milestone -->
+    <div class="md:col-span-8 bento-card bg-surface-container-lowest border border-outline-variant p-md rounded-xl relative overflow-hidden flex flex-col justify-between min-h-[240px]">
+      <div class="z-10">
+        <span class="text-primary font-label-md uppercase tracking-widest">Próximo Objetivo</span>
+        <h3 id="milestoneTitle" class="font-headline-md text-headline-md mt-base">Cargando...</h3>
+        <p id="milestoneDesc" class="text-body-md text-secondary max-w-md mt-sm"></p>
+      </div>
+      <div class="mt-md z-10">
+        <div class="flex justify-between items-end mb-xs">
+          <span class="text-label-sm font-bold uppercase text-on-surface">Progreso</span>
+          <span id="milestonePct" class="text-label-sm font-bold text-primary">0%</span>
+        </div>
+        <div class="w-full bg-surface-container-high h-2 rounded-full overflow-hidden">
+          <div id="milestoneBar" class="bg-primary h-full" style="width:0%"></div>
+        </div>
+      </div>
+      <div class="absolute right-[-40px] bottom-[-20px] opacity-10 pointer-events-none w-1/2">
+        <span class="material-symbols-outlined text-[200px]" style="font-variation-settings: 'FILL' 1;">electric_bolt</span>
+      </div>
+    </div>
+
+    <!-- Leaderboard Position -->
+    <div class="md:col-span-4 bento-card bg-on-surface text-surface p-md rounded-xl flex flex-col justify-center items-center text-center">
+      <span class="material-symbols-outlined text-primary text-[48px] mb-sm" style="font-variation-settings: 'FILL' 1;">leaderboard</span>
+      <span class="font-label-md uppercase tracking-wider text-secondary-fixed-dim">Ranking Regional</span>
+      <div id="rankPos" class="font-display-lg text-display-lg leading-none my-xs">#--</div>
+      <p id="rankTotal" class="text-label-sm text-tertiary-fixed">Cargando...</p>
+      <a href="ranking.html" class="mt-md px-md py-sm bg-primary text-on-primary font-label-md uppercase rounded-lg hover:opacity-90 transition-all active:scale-95">Ver Tabla Completa</a>
+    </div>
+
+    <!-- Active Courses -->
+    <div class="md:col-span-12 lg:col-span-7 bento-card bg-surface-container-low border border-outline-variant p-md rounded-xl">
+      <div class="flex justify-between items-center mb-md">
+        <h3 class="font-headline-sm text-headline-sm flex items-center gap-xs">
+          <span class="material-symbols-outlined text-primary">school</span>
+          Cursos Activos
+        </h3>
+        <a class="text-label-sm font-bold text-primary uppercase hover:underline" href="catalogo.html">Ver Todos</a>
+      </div>
+      <div id="activeCourses" class="space-y-sm">
+        <p class="text-secondary text-label-sm">Cargando cursos...</p>
+      </div>
+    </div>
+
+    <!-- Recent Certifications -->
+    <div class="md:col-span-12 lg:col-span-5 bento-card bg-surface-container border border-outline-variant p-md rounded-xl overflow-hidden relative">
+      <h3 class="font-headline-sm text-headline-sm mb-md flex items-center gap-xs">
+        <span class="material-symbols-outlined text-primary" style="font-variation-settings: 'FILL' 1;">verified</span>
+        Certificaciones Recientes
+      </h3>
+      <div id="certsList" class="space-y-md">
+        <p class="text-secondary text-label-sm">Cargando...</p>
+      </div>
+      <div class="absolute -right-10 -bottom-10 opacity-5">
+        <span class="material-symbols-outlined text-[180px]">workspace_premium</span>
+      </div>
+    </div>
+  </div>
+</main>
+
+<!-- BottomNavBar (Mobile) -->
+<nav class="md:hidden fixed bottom-0 left-0 w-full z-50 flex justify-around items-center px-gutter py-sm bg-surface border-t border-outline-variant shadow-sm">
+  <a class="flex flex-col items-center justify-center text-primary font-bold bg-primary-fixed rounded-full px-sm py-xs scale-110" href="index.html">
+    <span class="material-symbols-outlined">dashboard</span>
+    <span class="font-label-sm text-label-sm uppercase">Panel</span>
+  </a>
+  <a class="flex flex-col items-center justify-center text-secondary px-sm py-xs" href="catalogo.html">
+    <span class="material-symbols-outlined">school</span>
+    <span class="font-label-sm text-label-sm uppercase">Cursos</span>
+  </a>
+  <a class="flex flex-col items-center justify-center text-secondary px-sm py-xs" href="ranking.html">
+    <span class="material-symbols-outlined">leaderboard</span>
+    <span class="font-label-sm text-label-sm uppercase">Ranking</span>
+  </a>
+  <a class="flex flex-col items-center justify-center text-secondary px-sm py-xs" href="perfil.html">
+    <span class="material-symbols-outlined">person</span>
+    <span class="font-label-sm text-label-sm uppercase">Perfil</span>
+  </a>
+</nav>
+
+<script src="js/supabase-client.js"></script>
+<script>
+(async () => {
+  const session = await requireSession();
+  if (!session) return;
+  const { user, profile } = session;
+
+  document.getElementById('welcomeName').textContent = `Hola, ${profile.full_name.split(' ')[0]}.`;
+  document.getElementById('avatarWrap').textContent = initials(profile.full_name);
+  if (profile.role === 'admin') document.getElementById('adminLink').classList.remove('hidden');
+
+  const nextLevelXp = (Math.floor(profile.xp / 500) + 1) * 500;
+  const xpToGo = nextLevelXp - profile.xp;
+  const currentLevel = Math.floor(profile.xp / 500) + 1;
+  document.getElementById('welcomeXp').textContent = `Estás a solo ${xpToGo} XP de alcanzar el nivel ${currentLevel + 1}. Sigue así.`;
+
+  // Enrollments (active courses)
+  const { data: enrollments } = await supabase
+    .from('enrollments')
+    .select('*, courses(id, title, cover_image_url)')
+    .eq('student_id', user.id)
+    .neq('status', 'completado')
+    .order('started_at', { ascending: false });
+
+  const activeWrap = document.getElementById('activeCourses');
+  if (enrollments && enrollments.length) {
+    activeWrap.innerHTML = enrollments.slice(0, 4).map(e => `
+      <a href="curso.html?id=${e.courses.id}" class="flex items-center gap-md p-sm bg-surface rounded-lg border border-outline-variant hover:border-primary transition-colors cursor-pointer group">
+        <div class="w-16 h-16 rounded overflow-hidden bg-surface-container-highest flex-shrink-0 flex items-center justify-center">
+          <span class="material-symbols-outlined text-secondary text-3xl">directions_car</span>
+        </div>
+        <div class="flex-grow">
+          <h4 class="font-label-md text-on-surface">${e.courses.title}</h4>
+          <div class="flex items-center gap-base mt-xs">
+            <span class="text-label-sm text-secondary">${e.progress_pct}% completado</span>
+            <span class="w-1 h-1 bg-outline-variant rounded-full"></span>
+            <span class="text-label-sm text-primary font-bold">${e.status === 'en_curso' ? 'En curso' : 'No iniciado'}</span>
+          </div>
+        </div>
+        <span class="material-symbols-outlined text-outline group-hover:text-primary transition-colors">arrow_forward_ios</span>
+      </a>
+    `).join('');
+
+    // Milestone = first active course
+    const first = enrollments[0];
+    document.getElementById('milestoneTitle').textContent = first.courses.title;
+    document.getElementById('milestoneDesc').textContent = 'Continúa donde lo dejaste para acercarte a tu próxima certificación.';
+    document.getElementById('milestonePct').textContent = `${first.progress_pct}%`;
+    document.getElementById('milestoneBar').style.width = `${first.progress_pct}%`;
+  } else {
+    activeWrap.innerHTML = `<p class="text-secondary text-label-sm">Aún no tienes cursos activos. <a href="catalogo.html" class="text-primary font-bold underline">Explora el catálogo</a>.</p>`;
+    document.getElementById('milestoneTitle').textContent = '¡Comienza tu primer curso!';
+    document.getElementById('milestoneDesc').textContent = 'Explora el catálogo y empieza a ganar XP.';
+  }
+
+  // Ranking
+  const { data: allProfiles } = await supabase.from('profiles').select('id, xp').eq('role', 'student').order('xp', { ascending: false });
+  if (allProfiles) {
+    const pos = allProfiles.findIndex(p => p.id === user.id) + 1;
+    document.getElementById('rankPos').textContent = `#${String(pos).padStart(2, '0')}`;
+    document.getElementById('rankTotal').textContent = `De ${allProfiles.length} Consultores`;
+  }
+
+  // Certifications
+  const { data: certs } = await supabase.from('certifications').select('*').eq('student_id', user.id).order('awarded_at', { ascending: false }).limit(3);
+  const certsWrap = document.getElementById('certsList');
+  if (certs && certs.length) {
+    certsWrap.innerHTML = certs.map((c, i) => `
+      <div class="flex items-start gap-sm border-l-2 ${i === 0 ? 'border-primary-container' : 'border-outline-variant'} pl-md pb-md">
+        <div>
+          <div class="font-label-md text-on-surface">${c.title}</div>
+          <p class="text-label-sm text-secondary mt-xs italic">Obtenida el ${new Date(c.awarded_at).toLocaleDateString('es-MX', { day: '2-digit', month: 'long', year: 'numeric' })}</p>
+        </div>
+      </div>
+    `).join('');
+  } else {
+    certsWrap.innerHTML = `<p class="text-secondary text-label-sm">Completa un curso para obtener tu primera certificación.</p>`;
+  }
+})();
+</script>
+</body></html>

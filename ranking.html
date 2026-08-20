@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html class="light" lang="es"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Ranking | Nissan APEX</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
+<script id="tailwind-config" src="js/tailwind-config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  .material-symbols-outlined { font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24; display: inline-block; line-height: 1; }
+  .zebra-table tr:nth-child(even) { background-color: #f5f5f5; }
+  body { min-height: max(884px, 100dvh); }
+</style>
+</head>
+<body class="bg-background text-on-background font-body-md min-h-screen pb-24 md:pb-0">
+<header class="w-full top-0 sticky z-40 bg-surface border-b border-outline-variant flex items-center justify-between px-container-margin-mobile py-base md:px-container-margin-desktop">
+  <h1 class="font-headline-sm text-headline-sm uppercase tracking-wider font-bold text-primary">NISSAN APEX</h1>
+  <div class="hidden md:flex gap-md">
+    <a class="text-secondary font-label-md uppercase" href="index.html">Panel</a>
+    <a class="text-secondary font-label-md uppercase" href="catalogo.html">Catálogo</a>
+  </div>
+</header>
+<main class="max-w-3xl mx-auto px-container-margin-mobile py-md md:px-container-margin-desktop md:py-xl">
+  <h2 class="font-headline-md text-headline-md mb-md flex items-center gap-xs">
+    <span class="material-symbols-outlined text-primary" style="font-variation-settings: 'FILL' 1;">leaderboard</span>
+    Ranking Regional
+  </h2>
+  <div class="bg-surface-container-lowest border border-outline-variant rounded-xl overflow-hidden">
+    <table class="w-full text-left zebra-table border-collapse">
+      <thead>
+        <tr class="border-b border-outline-variant bg-surface-container-high">
+          <th class="py-sm px-md font-label-md uppercase w-16">#</th>
+          <th class="py-sm px-md font-label-md uppercase">Consultor</th>
+          <th class="py-sm px-md font-label-md uppercase text-right">XP</th>
+        </tr>
+      </thead>
+      <tbody id="rankBody"></tbody>
+    </table>
+  </div>
+</main>
+<nav class="md:hidden fixed bottom-0 left-0 w-full z-50 flex justify-around items-center px-gutter py-sm bg-surface border-t border-outline-variant shadow-sm">
+  <a class="flex flex-col items-center justify-center text-secondary px-sm py-xs" href="index.html"><span class="material-symbols-outlined">dashboard</span><span class="font-label-sm text-label-sm uppercase">Panel</span></a>
+  <a class="flex flex-col items-center justify-center text-secondary px-sm py-xs" href="catalogo.html"><span class="material-symbols-outlined">school</span><span class="font-label-sm text-label-sm uppercase">Cursos</span></a>
+  <a class="flex flex-col items-center justify-center text-primary font-bold bg-primary-fixed rounded-full px-sm py-xs scale-110" href="ranking.html"><span class="material-symbols-outlined">leaderboard</span><span class="font-label-sm text-label-sm uppercase">Ranking</span></a>
+  <a class="flex flex-col items-center justify-center text-secondary px-sm py-xs" href="perfil.html"><span class="material-symbols-outlined">person</span><span class="font-label-sm text-label-sm uppercase">Perfil</span></a>
+</nav>
+<script src="js/supabase-client.js"></script>
+<script>
+(async () => {
+  const session = await requireSession();
+  if (!session) return;
+  const { data: profiles } = await supabase.from('profiles').select('id, full_name, xp').eq('role', 'student').order('xp', { ascending: false });
+  document.getElementById('rankBody').innerHTML = (profiles || []).map((p, i) => `
+    <tr class="${p.id === session.user.id ? 'bg-primary-fixed/30 font-bold' : ''}">
+      <td class="py-sm px-md text-secondary">${i + 1}</td>
+      <td class="py-sm px-md flex items-center gap-sm">
+        <span class="w-8 h-8 rounded-full bg-primary text-on-primary flex items-center justify-center text-label-sm font-bold">${initials(p.full_name)}</span>
+        ${p.full_name}
+      </td>
+      <td class="py-sm px-md text-right text-primary font-bold">${p.xp}</td>
+    </tr>
+  `).join('');
+})();
+</script>
+</body></html>

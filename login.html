@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html class="light" lang="es"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Iniciar sesión | Nissan APEX</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
+<script id="tailwind-config" src="js/tailwind-config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  .material-symbols-outlined { font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24; display: inline-block; line-height: 1; }
+  body { min-height: max(884px, 100dvh); }
+</style>
+</head>
+<body class="bg-background text-on-background font-body-md min-h-screen flex items-center justify-center px-container-margin-mobile">
+
+<div class="w-full max-w-md">
+  <div class="text-center mb-lg">
+    <h1 class="font-headline-sm text-headline-sm uppercase tracking-wider font-bold text-primary">NISSAN APEX</h1>
+    <p class="text-secondary text-body-md mt-xs">Portal de aprendizaje para consultores</p>
+  </div>
+
+  <div class="bg-surface-container-lowest border border-outline-variant rounded-xl p-md">
+    <!-- Tabs -->
+    <div class="flex mb-md rounded-full bg-surface-container p-1">
+      <button id="tabLogin" class="flex-1 py-sm rounded-full font-label-md uppercase text-label-md bg-primary text-on-primary transition-colors">Ingresar</button>
+      <button id="tabSignup" class="flex-1 py-sm rounded-full font-label-md uppercase text-label-md text-secondary transition-colors">Crear cuenta</button>
+    </div>
+
+    <!-- Login form -->
+    <form id="loginForm" class="space-y-sm">
+      <div>
+        <label class="block text-label-sm uppercase text-secondary mb-xs">Correo</label>
+        <input type="email" id="loginEmail" required class="w-full border border-outline rounded px-sm py-sm focus:border-primary focus:ring-0 outline-none"/>
+      </div>
+      <div>
+        <label class="block text-label-sm uppercase text-secondary mb-xs">Contraseña</label>
+        <input type="password" id="loginPassword" required class="w-full border border-outline rounded px-sm py-sm focus:border-primary focus:ring-0 outline-none"/>
+      </div>
+      <p id="loginError" class="text-error text-label-sm hidden"></p>
+      <button type="submit" class="w-full bg-primary text-on-primary font-label-md uppercase py-sm rounded-lg hover:opacity-90 transition-all active:scale-95">Ingresar</button>
+    </form>
+
+    <!-- Signup form -->
+    <form id="signupForm" class="space-y-sm hidden">
+      <div>
+        <label class="block text-label-sm uppercase text-secondary mb-xs">Nombre completo</label>
+        <input type="text" id="signupName" required class="w-full border border-outline rounded px-sm py-sm focus:border-primary focus:ring-0 outline-none"/>
+      </div>
+      <div>
+        <label class="block text-label-sm uppercase text-secondary mb-xs">Correo</label>
+        <input type="email" id="signupEmail" required class="w-full border border-outline rounded px-sm py-sm focus:border-primary focus:ring-0 outline-none"/>
+      </div>
+      <div>
+        <label class="block text-label-sm uppercase text-secondary mb-xs">Contraseña</label>
+        <input type="password" id="signupPassword" required minlength="6" class="w-full border border-outline rounded px-sm py-sm focus:border-primary focus:ring-0 outline-none"/>
+      </div>
+      <p id="signupError" class="text-error text-label-sm hidden"></p>
+      <p id="signupSuccess" class="text-primary text-label-sm hidden"></p>
+      <button type="submit" class="w-full bg-primary text-on-primary font-label-md uppercase py-sm rounded-lg hover:opacity-90 transition-all active:scale-95">Crear cuenta</button>
+    </form>
+  </div>
+  <p class="text-center text-label-sm text-secondary mt-md">Acceso exclusivo para consultores certificados Nissan</p>
+</div>
+
+<script src="js/supabase-client.js"></script>
+<script>
+  // Redirect if already logged in
+  supabase.auth.getSession().then(({ data: { session } }) => {
+    if (session) window.location.href = "index.html";
+  });
+
+  const tabLogin = document.getElementById('tabLogin');
+  const tabSignup = document.getElementById('tabSignup');
+  const loginForm = document.getElementById('loginForm');
+  const signupForm = document.getElementById('signupForm');
+
+  tabLogin.addEventListener('click', () => {
+    tabLogin.classList.add('bg-primary', 'text-on-primary'); tabLogin.classList.remove('text-secondary');
+    tabSignup.classList.remove('bg-primary', 'text-on-primary'); tabSignup.classList.add('text-secondary');
+    loginForm.classList.remove('hidden'); signupForm.classList.add('hidden');
+  });
+  tabSignup.addEventListener('click', () => {
+    tabSignup.classList.add('bg-primary', 'text-on-primary'); tabSignup.classList.remove('text-secondary');
+    tabLogin.classList.remove('bg-primary', 'text-on-primary'); tabLogin.classList.add('text-secondary');
+    signupForm.classList.remove('hidden'); loginForm.classList.add('hidden');
+  });
+
+  loginForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const errEl = document.getElementById('loginError');
+    errEl.classList.add('hidden');
+    const email = document.getElementById('loginEmail').value;
+    const password = document.getElementById('loginPassword').value;
+    const { error } = await supabase.auth.signInWithPassword({ email, password });
+    if (error) {
+      errEl.textContent = "Correo o contraseña incorrectos.";
+      errEl.classList.remove('hidden');
+      return;
+    }
+    window.location.href = "index.html";
+  });
+
+  signupForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const errEl = document.getElementById('signupError');
+    const okEl = document.getElementById('signupSuccess');
+    errEl.classList.add('hidden'); okEl.classList.add('hidden');
+    const full_name = document.getElementById('signupName').value;
+    const email = document.getElementById('signupEmail').value;
+    const password = document.getElementById('signupPassword').value;
+    const { error } = await supabase.auth.signUp({
+      email, password,
+      options: { data: { full_name } }
+    });
+    if (error) {
+      errEl.textContent = error.message;
+      errEl.classList.remove('hidden');
+      return;
+    }
+    okEl.textContent = "Cuenta creada. Ya puedes ingresar.";
+    okEl.classList.remove('hidden');
+    signupForm.reset();
+  });
+</script>
+</body></html>

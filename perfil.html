@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html class="light" lang="es"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Mi Perfil | Nissan APEX</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
+<script id="tailwind-config" src="js/tailwind-config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  .material-symbols-outlined { font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24; display: inline-block; line-height: 1; }
+  body { min-height: max(884px, 100dvh); }
+</style>
+</head>
+<body class="bg-background text-on-background font-body-md min-h-screen pb-24 md:pb-0">
+<header class="w-full top-0 sticky z-40 bg-surface border-b border-outline-variant flex items-center justify-between px-container-margin-mobile py-base md:px-container-margin-desktop">
+  <h1 class="font-headline-sm text-headline-sm uppercase tracking-wider font-bold text-primary">NISSAN APEX</h1>
+  <div class="hidden md:flex gap-md">
+    <a class="text-secondary font-label-md uppercase" href="index.html">Panel</a>
+    <a class="text-secondary font-label-md uppercase" href="catalogo.html">Catálogo</a>
+  </div>
+</header>
+<main class="max-w-xl mx-auto px-container-margin-mobile py-md md:px-container-margin-desktop md:py-xl">
+  <div class="bg-surface-container-lowest border border-outline-variant rounded-xl p-md text-center">
+    <div id="avatarBig" class="w-20 h-20 mx-auto rounded-full bg-primary text-on-primary flex items-center justify-center text-headline-md font-bold"></div>
+    <h2 id="profileName" class="font-headline-md text-headline-md mt-md"></h2>
+    <p id="profileRole" class="text-secondary text-label-sm uppercase mt-xs"></p>
+    <div class="grid grid-cols-2 gap-sm mt-lg">
+      <div class="bg-surface-container p-sm rounded-lg">
+        <div id="profileXp" class="font-headline-sm text-headline-sm text-primary"></div>
+        <div class="text-label-sm text-secondary uppercase">XP Total</div>
+      </div>
+      <div class="bg-surface-container p-sm rounded-lg">
+        <div id="profileCerts" class="font-headline-sm text-headline-sm text-primary"></div>
+        <div class="text-label-sm text-secondary uppercase">Certificaciones</div>
+      </div>
+    </div>
+    <button id="logoutBtn" class="mt-lg w-full border-2 border-on-surface text-on-surface font-label-md uppercase py-sm rounded-lg hover:bg-surface-container-high transition-all">Cerrar Sesión</button>
+  </div>
+</main>
+<script src="js/supabase-client.js"></script>
+<script>
+(async () => {
+  const session = await requireSession();
+  if (!session) return;
+  const { user, profile } = session;
+  document.getElementById('avatarBig').textContent = initials(profile.full_name);
+  document.getElementById('profileName').textContent = profile.full_name;
+  document.getElementById('profileRole').textContent = profile.role === 'admin' ? 'Administrador' : 'Consultor de Ventas';
+  document.getElementById('profileXp').textContent = profile.xp;
+  const { count } = await supabase.from('certifications').select('*', { count: 'exact', head: true }).eq('student_id', user.id);
+  document.getElementById('profileCerts').textContent = count || 0;
+
+  document.getElementById('logoutBtn').addEventListener('click', signOut);
+})();
+</script>
+</body></html>
