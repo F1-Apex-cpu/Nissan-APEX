@@ -11,6 +11,14 @@
 <style>
   .material-symbols-outlined { font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24; display: inline-block; line-height: 1; }
   body { min-height: max(884px, 100dvh); }
+  .lesson-content h3 { font-family: 'Montserrat', sans-serif; font-weight: 700; font-size: 18px; margin-top: 20px; margin-bottom: 8px; color: #960022; }
+  .lesson-content h3:first-child { margin-top: 0; }
+  .lesson-content p { margin-bottom: 12px; }
+  .lesson-content ul { list-style: disc; padding-left: 20px; margin-bottom: 12px; }
+  .lesson-content li { margin-bottom: 6px; }
+  .quiz-option { transition: all 0.15s ease; }
+  .quiz-option.correct { border-color: #16a34a !important; background-color: #f0fdf4; }
+  .quiz-option.incorrect { border-color: #ba1a1a !important; background-color: #fef2f2; }
 </style>
 </head>
 <body class="bg-background text-on-background font-body-md min-h-screen pb-24 md:pb-0">
@@ -38,9 +46,21 @@
     </button>
     <h3 id="lessonTitle" class="font-headline-md text-headline-md pr-lg"></h3>
     <p id="lessonMeta" class="text-label-sm text-secondary mt-xs uppercase"></p>
-    <div id="lessonBody" class="text-body-md mt-md leading-relaxed"></div>
-    <div id="quizArea" class="mt-md space-y-md hidden"></div>
-    <button id="completeBtn" class="mt-lg w-full bg-primary text-on-primary font-label-md uppercase py-sm rounded-lg hover:opacity-90 transition-all active:scale-95">
+    <div id="lessonBody" class="lesson-content text-body-md mt-md leading-relaxed"></div>
+
+    <div id="quizArea" class="mt-lg pt-md border-t border-outline-variant hidden">
+      <h4 class="font-headline-sm text-headline-sm mb-sm flex items-center gap-xs">
+        <span class="material-symbols-outlined text-primary">quiz</span>
+        Verifica lo que aprendiste
+      </h4>
+      <div id="quizQuestions" class="space-y-md"></div>
+      <p id="quizFeedback" class="text-label-sm font-bold mt-sm hidden"></p>
+      <button id="checkQuizBtn" class="mt-md w-full border-2 border-primary text-primary font-label-md uppercase py-sm rounded-lg hover:bg-primary-fixed/20 transition-all active:scale-95">
+        Verificar Respuestas
+      </button>
+    </div>
+
+    <button id="completeBtn" class="mt-lg w-full bg-primary text-on-primary font-label-md uppercase py-sm rounded-lg hover:opacity-90 transition-all active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed">
       Marcar como completado
     </button>
   </div>
@@ -48,6 +68,30 @@
 
 <script src="js/supabase-client.js"></script>
 <script>
+// Convertidor ligero de markdown (##, -, párrafos) a HTML
+function renderLessonContent(raw) {
+  if (!raw) return '<p>Contenido de la lección.</p>';
+  const lines = raw.split('\n');
+  let html = '';
+  let inList = false;
+  for (let line of lines) {
+    line = line.trim();
+    if (!line) { if (inList) { html += '</ul>'; inList = false; } continue; }
+    if (line.startsWith('## ')) {
+      if (inList) { html += '</ul>'; inList = false; }
+      html += `<h3>${line.slice(3)}</h3>`;
+    } else if (line.startsWith('- ')) {
+      if (!inList) { html += '<ul>'; inList = true; }
+      html += `<li>${line.slice(2)}</li>`;
+    } else {
+      if (inList) { html += '</ul>'; inList = false; }
+      html += `<p>${line}</p>`;
+    }
+  }
+  if (inList) html += '</ul>';
+  return html;
+}
+
 (async () => {
   const session = await requireSession();
   if (!session) return;
@@ -99,7 +143,14 @@
   }).join('');
 
   const modal = document.getElementById('lessonModal');
+  const quizArea = document.getElementById('quizArea');
+  const quizQuestionsEl = document.getElementById('quizQuestions');
+  const checkQuizBtn = document.getElementById('checkQuizBtn');
+  const quizFeedback = document.getElementById('quizFeedback');
+  const completeBtn = document.getElementById('completeBtn');
   let currentModule = null;
+  let currentQuiz = [];
+  let quizPassed = false;
 
   listEl.querySelectorAll('.module-item').forEach(el => {
     el.addEventListener('click', () => {
@@ -112,22 +163,96 @@
   async function openLesson(m) {
     document.getElementById('lessonTitle').textContent = m.title;
     document.getElementById('lessonMeta').textContent = `${m.duration_minutes} min · +${m.xp_reward} XP`;
-    document.getElementById('lessonBody').textContent = m.content || 'Contenido de la lección.';
+    document.getElementById('lessonBody').innerHTML = renderLessonContent(m.content);
+
     const alreadyDone = completedSet.has(m.id);
-    const btn = document.getElementById('completeBtn');
-    btn.textContent = alreadyDone ? 'Lección completada ✓' : 'Marcar como completado';
-    btn.disabled = alreadyDone;
-    btn.classList.toggle('opacity-50', alreadyDone);
+    quizPassed = alreadyDone;
+    quizFeedback.classList.add('hidden');
+
+    const { data: quiz } = await supabase.from('quiz_questions').select('*').eq('module_id', m.id).order('sort_order');
+    currentQuiz = quiz || [];
+
+    if (currentQuiz.length && !alreadyDone) {
+      quizArea.classList.remove('hidden');
+      quizQuestionsEl.innerHTML = currentQuiz.map((q, qi) => `
+        <div class="quiz-question" data-qid="${q.id}" data-correct="${q.correct_index}">
+          <p class="font-label-md text-on-surface mb-xs">${qi + 1}. ${q.question}</p>
+          <div class="space-y-xs">
+            ${q.options.map((opt, oi) => `
+              <label class="quiz-option flex items-center gap-sm p-sm border border-outline-variant rounded-lg cursor-pointer hover:border-primary">
+                <input type="radio" name="q_${q.id}" value="${oi}" class="accent-primary"/>
+                <span class="text-body-md">${opt}</span>
+              </label>
+            `).join('')}
+          </div>
+        </div>
+      `).join('');
+      checkQuizBtn.classList.remove('hidden');
+      checkQuizBtn.disabled = false;
+      checkQuizBtn.textContent = 'Verificar Respuestas';
+      completeBtn.disabled = true;
+      completeBtn.textContent = 'Responde el quiz para continuar';
+    } else {
+      quizArea.classList.add('hidden');
+      completeBtn.disabled = alreadyDone;
+      completeBtn.textContent = alreadyDone ? 'Lección completada ✓' : 'Marcar como completado';
+    }
+    completeBtn.classList.toggle('opacity-50', completeBtn.disabled);
+
     modal.classList.remove('hidden');
     modal.classList.add('flex');
   }
+
+  checkQuizBtn.addEventListener('click', () => {
+    let allAnswered = true;
+    let allCorrect = true;
+    document.querySelectorAll('.quiz-question').forEach(qEl => {
+      const correct = parseInt(qEl.dataset.correct);
+      const selected = qEl.querySelector('input:checked');
+      const labels = qEl.querySelectorAll('.quiz-option');
+      labels.forEach(l => l.classList.remove('correct', 'incorrect'));
+      if (!selected) { allAnswered = false; return; }
+      const selectedVal = parseInt(selected.value);
+      const selectedLabel = selected.closest('.quiz-option');
+      if (selectedVal === correct) {
+        selectedLabel.classList.add('correct');
+      } else {
+        selectedLabel.classList.add('incorrect');
+        labels[correct].classList.add('correct');
+        allCorrect = false;
+      }
+    });
+
+    if (!allAnswered) {
+      quizFeedback.textContent = 'Responde todas las preguntas antes de verificar.';
+      quizFeedback.className = 'text-label-sm font-bold mt-sm text-secondary';
+      quizFeedback.classList.remove('hidden');
+      return;
+    }
+
+    if (allCorrect) {
+      quizFeedback.textContent = '¡Correcto! Ya puedes marcar la lección como completada.';
+      quizFeedback.className = 'text-label-sm font-bold mt-sm text-primary';
+      quizFeedback.classList.remove('hidden');
+      quizPassed = true;
+      completeBtn.disabled = false;
+      completeBtn.textContent = 'Marcar como completado';
+      completeBtn.classList.remove('opacity-50');
+      checkQuizBtn.textContent = 'Respuestas correctas ✓';
+      checkQuizBtn.disabled = true;
+    } else {
+      quizFeedback.textContent = 'Algunas respuestas no son correctas. Revisa lo marcado en verde e inténtalo de nuevo.';
+      quizFeedback.className = 'text-label-sm font-bold mt-sm text-error';
+      quizFeedback.classList.remove('hidden');
+    }
+  });
 
   document.getElementById('closeLessonBtn').addEventListener('click', () => {
     modal.classList.add('hidden'); modal.classList.remove('flex');
   });
 
-  document.getElementById('completeBtn').addEventListener('click', async () => {
-    if (!currentModule || completedSet.has(currentModule.id)) return;
+  completeBtn.addEventListener('click', async () => {
+    if (!currentModule || completedSet.has(currentModule.id) || !quizPassed) return;
     const { data, error } = await supabase.rpc('complete_module', { p_module_id: currentModule.id });
     if (error) { alert('Error al guardar el progreso: ' + error.message); return; }
     modal.classList.add('hidden'); modal.classList.remove('flex');
@@ -136,3 +261,4 @@
 })();
 </script>
 </body></html>
+Contenido enriquecido + quiz interactivo módulo 1'
