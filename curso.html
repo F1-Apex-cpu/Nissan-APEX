@@ -10,6 +10,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
   .material-symbols-outlined { font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24; display: inline-block; line-height: 1; }
+  .material-symbols-outlined.fill { font-variation-settings: 'FILL' 1; }
   body { min-height: max(884px, 100dvh); }
   .lesson-content h3 { font-family: 'Montserrat', sans-serif; font-weight: 700; font-size: 18px; margin-top: 20px; margin-bottom: 8px; color: #960022; }
   .lesson-content h3:first-child { margin-top: 0; }
@@ -17,8 +18,14 @@
   .lesson-content ul { list-style: disc; padding-left: 20px; margin-bottom: 12px; }
   .lesson-content li { margin-bottom: 6px; }
   .quiz-option { transition: all 0.15s ease; }
-  .quiz-option.correct { border-color: #16a34a !important; background-color: #f0fdf4; }
-  .quiz-option.incorrect { border-color: #ba1a1a !important; background-color: #fef2f2; }
+  .quiz-option.picked { border-color: #960022; background-color: rgba(150,0,34,0.05); }
+  .quiz-option.correct { border-color: #16a34a !important; background-color: #f0fdf4 !important; }
+  .quiz-option.incorrect { border-color: #ba1a1a !important; background-color: #fef2f2 !important; }
+  .circular-chart { display: block; margin: 0 auto; max-width: 220px; }
+  .circle-bg { fill: none; stroke: #e2e2e2; stroke-width: 3.2; }
+  .circle { fill: none; stroke-width: 3.2; stroke-linecap: round; transition: stroke-dasharray 1s ease-out; }
+  @keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+  .feedback-banner { animation: slideUp 0.25s ease-out; }
 </style>
 </head>
 <body class="bg-background text-on-background font-body-md min-h-screen pb-24 md:pb-0">
@@ -34,11 +41,10 @@
   <div id="courseHeader">
     <p class="text-secondary text-label-sm">Cargando curso...</p>
   </div>
-
   <div id="moduleList" class="mt-lg space-y-sm"></div>
 </main>
 
-<!-- Lesson modal -->
+<!-- Lesson reading modal -->
 <div id="lessonModal" class="fixed inset-0 z-[70] bg-black/60 hidden items-center justify-center px-container-margin-mobile">
   <div class="bg-surface-container-lowest rounded-xl max-w-2xl w-full max-h-[85vh] overflow-y-auto p-md relative">
     <button id="closeLessonBtn" class="absolute top-sm right-sm p-xs hover:bg-surface-container-low rounded-full">
@@ -47,28 +53,107 @@
     <h3 id="lessonTitle" class="font-headline-md text-headline-md pr-lg"></h3>
     <p id="lessonMeta" class="text-label-sm text-secondary mt-xs uppercase"></p>
     <div id="lessonBody" class="lesson-content text-body-md mt-md leading-relaxed"></div>
+    <button id="startQuizBtn" class="mt-lg w-full bg-primary text-on-primary font-label-md uppercase py-sm rounded-lg hover:opacity-90 transition-all active:scale-95 flex items-center justify-center gap-xs">
+      <span class="material-symbols-outlined">quiz</span>
+      Comenzar Evaluación
+    </button>
+    <p id="alreadyDoneMsg" class="hidden text-center text-primary font-label-md uppercase mt-lg">Lección completada ✓</p>
+  </div>
+</div>
 
-    <div id="quizArea" class="mt-lg pt-md border-t border-outline-variant hidden">
-      <h4 class="font-headline-sm text-headline-sm mb-sm flex items-center gap-xs">
-        <span class="material-symbols-outlined text-primary">quiz</span>
-        Verifica lo que aprendiste
-      </h4>
-      <div id="quizQuestions" class="space-y-md"></div>
-      <p id="quizFeedback" class="text-label-sm font-bold mt-sm hidden"></p>
-      <button id="checkQuizBtn" class="mt-md w-full border-2 border-primary text-primary font-label-md uppercase py-sm rounded-lg hover:bg-primary-fixed/20 transition-all active:scale-95">
-        Verificar Respuestas
+<!-- Full-screen Quiz -->
+<div id="quizScreen" class="fixed inset-0 z-[80] bg-surface hidden flex-col">
+  <header class="flex items-center px-container-margin-mobile md:px-container-margin-desktop py-md gap-md">
+    <button id="quizCloseBtn" class="text-secondary hover:text-on-surface transition-colors p-xs rounded-full hover:bg-surface-container-low">
+      <span class="material-symbols-outlined">close</span>
+    </button>
+    <div class="flex-1 bg-surface-container-high h-2 rounded-full overflow-hidden">
+      <div id="quizProgressBar" class="bg-primary h-full rounded-full transition-all duration-500 ease-out" style="width:0%"></div>
+    </div>
+    <span id="quizFraction" class="font-label-md text-label-sm text-secondary whitespace-nowrap">1/10</span>
+  </header>
+
+  <main class="flex-1 overflow-y-auto px-container-margin-mobile md:px-container-margin-desktop flex flex-col justify-center max-w-2xl mx-auto w-full pb-[160px]">
+    <h1 id="quizQuestionText" class="font-headline-md md:font-display-lg-mobile text-headline-md md:text-display-lg-mobile text-on-surface mb-lg text-center"></h1>
+    <div id="quizOptionsList" class="space-y-sm w-full"></div>
+  </main>
+
+  <!-- Bottom action / feedback bar -->
+  <div id="quizBottomBar" class="fixed bottom-0 left-0 w-full bg-surface border-t border-outline-variant p-container-margin-mobile md:px-container-margin-desktop md:py-md shadow-[0_-4px_20px_rgba(0,0,0,0.05)]">
+    <div class="max-w-2xl mx-auto">
+      <button id="quizActionBtn" disabled class="w-full bg-surface-container-high text-secondary font-label-md uppercase py-sm rounded-full opacity-60 cursor-not-allowed transition-all">
+        Comprobar
       </button>
     </div>
-
-    <button id="completeBtn" class="mt-lg w-full bg-primary text-on-primary font-label-md uppercase py-sm rounded-lg hover:opacity-90 transition-all active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed">
-      Marcar como completado
-    </button>
   </div>
+
+  <!-- Feedback banner (shown after checking an answer) -->
+  <div id="feedbackBanner" class="feedback-banner fixed bottom-0 left-0 w-full hidden border-t-2 p-container-margin-mobile md:px-container-margin-desktop md:py-md shadow-[0_-4px_20px_rgba(0,0,0,0.08)] z-10">
+    <div class="max-w-2xl mx-auto flex flex-col sm:flex-row items-start sm:items-center justify-between gap-md">
+      <div class="flex items-start gap-md">
+        <div id="feedbackIconWrap" class="w-12 h-12 bg-white rounded-full flex items-center justify-center shadow-sm shrink-0">
+          <span id="feedbackIcon" class="material-symbols-outlined fill text-[32px]"></span>
+        </div>
+        <div>
+          <h2 id="feedbackTitle" class="font-headline-md text-headline-md mb-xs"></h2>
+          <p id="feedbackText" class="font-body-md text-body-md opacity-90"></p>
+        </div>
+      </div>
+      <button id="feedbackContinueBtn" class="w-full sm:w-auto text-white font-headline-sm text-headline-sm uppercase py-sm px-xl rounded-xl transition-all duration-150 active:translate-y-[2px]">
+        Continuar
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- Results screen -->
+<div id="resultsScreen" class="fixed inset-0 z-[85] bg-black/60 hidden items-center justify-center px-container-margin-mobile">
+  <main class="w-full max-w-[520px] bg-surface-container-lowest rounded-xl border border-outline-variant p-md md:p-lg flex flex-col items-center shadow-sm">
+    <header class="text-center mb-md w-full">
+      <h1 id="resultsHeadline" class="font-headline-md text-headline-md text-primary mb-xs">¡Evaluación Completada!</h1>
+      <p class="font-body-md text-body-md text-secondary">Este es tu resultado en la lección.</p>
+    </header>
+    <div class="relative w-48 h-48 mb-md">
+      <svg class="circular-chart w-full h-full" viewbox="0 0 36 36">
+        <path class="circle-bg" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"></path>
+        <path id="resultsCircle" class="circle" stroke="#960022" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" stroke-dasharray="0, 100"></path>
+      </svg>
+      <div class="absolute inset-0 flex flex-col items-center justify-center">
+        <span id="resultsPct" class="font-display-lg-mobile text-display-lg-mobile text-on-surface">0%</span>
+        <span id="resultsFraction" class="font-label-md text-label-md text-secondary mt-1">0/10 Correctas</span>
+      </div>
+    </div>
+    <div id="resultsBadge" class="hidden items-center gap-2 bg-primary-fixed text-on-primary-fixed px-4 py-2 rounded-full mb-lg border border-primary-fixed-dim">
+      <span class="material-symbols-outlined fill">verified</span>
+      <span class="font-label-md text-label-md uppercase">Lección Aprobada</span>
+    </div>
+    <div class="grid grid-cols-2 gap-md w-full mb-lg">
+      <div class="bg-surface-container p-sm rounded-lg flex flex-col items-center justify-center text-center">
+        <span class="material-symbols-outlined text-secondary mb-xs">schedule</span>
+        <span class="font-label-sm text-label-sm text-secondary uppercase tracking-wider">Tiempo</span>
+        <span id="resultsTime" class="font-headline-sm text-headline-sm text-on-surface">0m 0s</span>
+      </div>
+      <div class="bg-surface-container p-sm rounded-lg flex flex-col items-center justify-center text-center">
+        <span class="material-symbols-outlined text-secondary mb-xs">my_location</span>
+        <span class="font-label-sm text-label-sm text-secondary uppercase tracking-wider">Precisión</span>
+        <span id="resultsAccuracy" class="font-headline-sm text-headline-sm text-on-surface">0%</span>
+      </div>
+    </div>
+    <div class="w-full flex flex-col gap-sm">
+      <button id="finalizeBtn" class="w-full bg-primary hover:bg-primary-container text-on-primary font-label-md text-label-md uppercase py-sm px-md rounded transition-colors duration-200">
+        Finalizar
+      </button>
+      <button id="retryQuizBtn" class="w-full bg-transparent border-2 border-tertiary hover:bg-surface-container text-tertiary font-label-md text-label-md uppercase py-sm px-md rounded transition-colors duration-200">
+        Intentar de Nuevo
+      </button>
+    </div>
+  </main>
 </div>
 
 <script src="js/supabase-client.js"></script>
 <script>
-// Convertidor ligero de markdown (##, -, párrafos) a HTML
+const PASS_THRESHOLD = 0.8; // 80% correcto para aprobar la leccion
+
 function renderLessonContent(raw) {
   if (!raw) return '<p>Contenido de la lección.</p>';
   const lines = raw.split('\n');
@@ -118,147 +203,221 @@ function renderLessonContent(raw) {
   }
 
   const listEl = document.getElementById('moduleList');
-  listEl.innerHTML = modules.map((m, i) => {
-    const done = completedSet.has(m.id);
-    const locked = i > unlockedIndex;
-    const stateClasses = done
-      ? 'border-primary bg-primary-fixed/20'
-      : locked
-        ? 'border-outline-variant opacity-50 cursor-not-allowed'
-        : 'border-outline-variant hover:border-primary cursor-pointer';
-    const icon = done ? 'check_circle' : locked ? 'lock' : 'play_circle';
-    const iconFill = done ? "style=\"font-variation-settings: 'FILL' 1;\"" : '';
-    return `
-      <div data-idx="${i}" data-locked="${locked}" class="module-item flex items-center gap-md p-sm bg-surface rounded-lg border ${stateClasses} transition-colors">
-        <span class="material-symbols-outlined text-3xl ${done ? 'text-primary' : locked ? 'text-outline' : 'text-primary'}" ${iconFill}>${icon}</span>
-        <div class="flex-grow">
-          <h4 class="font-label-md text-on-surface">${m.title}</h4>
-          <div class="flex items-center gap-base mt-xs">
-            <span class="text-label-sm text-secondary">${m.duration_minutes} min</span>
-            <span class="w-1 h-1 bg-outline-variant rounded-full"></span>
-            <span class="text-label-sm text-primary font-bold">+${m.xp_reward} XP</span>
+  function renderModuleList() {
+    listEl.innerHTML = modules.map((m, i) => {
+      const done = completedSet.has(m.id);
+      const locked = i > unlockedIndex;
+      const stateClasses = done ? 'border-primary bg-primary-fixed/20' : locked ? 'border-outline-variant opacity-50 cursor-not-allowed' : 'border-outline-variant hover:border-primary cursor-pointer';
+      const icon = done ? 'check_circle' : locked ? 'lock' : 'play_circle';
+      const iconFill = done ? "style=\"font-variation-settings: 'FILL' 1;\"" : '';
+      return `
+        <div data-idx="${i}" data-locked="${locked}" class="module-item flex items-center gap-md p-sm bg-surface rounded-lg border ${stateClasses} transition-colors">
+          <span class="material-symbols-outlined text-3xl ${done ? 'text-primary' : locked ? 'text-outline' : 'text-primary'}" ${iconFill}>${icon}</span>
+          <div class="flex-grow">
+            <h4 class="font-label-md text-on-surface">${m.title}</h4>
+            <div class="flex items-center gap-base mt-xs">
+              <span class="text-label-sm text-secondary">${m.duration_minutes} min</span>
+              <span class="w-1 h-1 bg-outline-variant rounded-full"></span>
+              <span class="text-label-sm text-primary font-bold">+${m.xp_reward} XP</span>
+            </div>
           </div>
-        </div>
-      </div>`;
-  }).join('');
-
-  const modal = document.getElementById('lessonModal');
-  const quizArea = document.getElementById('quizArea');
-  const quizQuestionsEl = document.getElementById('quizQuestions');
-  const checkQuizBtn = document.getElementById('checkQuizBtn');
-  const quizFeedback = document.getElementById('quizFeedback');
-  const completeBtn = document.getElementById('completeBtn');
-  let currentModule = null;
-  let currentQuiz = [];
-  let quizPassed = false;
-
-  listEl.querySelectorAll('.module-item').forEach(el => {
-    el.addEventListener('click', () => {
-      if (el.dataset.locked === 'true') return;
-      currentModule = modules[parseInt(el.dataset.idx)];
-      openLesson(currentModule);
+        </div>`;
+    }).join('');
+    listEl.querySelectorAll('.module-item').forEach(el => {
+      el.addEventListener('click', () => {
+        if (el.dataset.locked === 'true') return;
+        openLesson(modules[parseInt(el.dataset.idx)]);
+      });
     });
-  });
+  }
+  renderModuleList();
 
-  async function openLesson(m) {
+  // ---------- Lesson reading modal ----------
+  const lessonModal = document.getElementById('lessonModal');
+  const startQuizBtn = document.getElementById('startQuizBtn');
+  const alreadyDoneMsg = document.getElementById('alreadyDoneMsg');
+  let currentModule = null;
+
+  function openLesson(m) {
+    currentModule = m;
     document.getElementById('lessonTitle').textContent = m.title;
     document.getElementById('lessonMeta').textContent = `${m.duration_minutes} min · +${m.xp_reward} XP`;
     document.getElementById('lessonBody').innerHTML = renderLessonContent(m.content);
-
-    const alreadyDone = completedSet.has(m.id);
-    quizPassed = alreadyDone;
-    quizFeedback.classList.add('hidden');
-
-    const { data: quiz } = await supabase.from('quiz_questions').select('*').eq('module_id', m.id).order('sort_order');
-    currentQuiz = quiz || [];
-
-    if (currentQuiz.length && !alreadyDone) {
-      quizArea.classList.remove('hidden');
-      quizQuestionsEl.innerHTML = currentQuiz.map((q, qi) => `
-        <div class="quiz-question" data-qid="${q.id}" data-correct="${q.correct_index}">
-          <p class="font-label-md text-on-surface mb-xs">${qi + 1}. ${q.question}</p>
-          <div class="space-y-xs">
-            ${q.options.map((opt, oi) => `
-              <label class="quiz-option flex items-center gap-sm p-sm border border-outline-variant rounded-lg cursor-pointer hover:border-primary">
-                <input type="radio" name="q_${q.id}" value="${oi}" class="accent-primary"/>
-                <span class="text-body-md">${opt}</span>
-              </label>
-            `).join('')}
-          </div>
-        </div>
-      `).join('');
-      checkQuizBtn.classList.remove('hidden');
-      checkQuizBtn.disabled = false;
-      checkQuizBtn.textContent = 'Verificar Respuestas';
-      completeBtn.disabled = true;
-      completeBtn.textContent = 'Responde el quiz para continuar';
-    } else {
-      quizArea.classList.add('hidden');
-      completeBtn.disabled = alreadyDone;
-      completeBtn.textContent = alreadyDone ? 'Lección completada ✓' : 'Marcar como completado';
-    }
-    completeBtn.classList.toggle('opacity-50', completeBtn.disabled);
-
-    modal.classList.remove('hidden');
-    modal.classList.add('flex');
+    const done = completedSet.has(m.id);
+    startQuizBtn.classList.toggle('hidden', done);
+    alreadyDoneMsg.classList.toggle('hidden', !done);
+    lessonModal.classList.remove('hidden'); lessonModal.classList.add('flex');
   }
+  document.getElementById('closeLessonBtn').addEventListener('click', () => {
+    lessonModal.classList.add('hidden'); lessonModal.classList.remove('flex');
+  });
 
-  checkQuizBtn.addEventListener('click', () => {
-    let allAnswered = true;
-    let allCorrect = true;
-    document.querySelectorAll('.quiz-question').forEach(qEl => {
-      const correct = parseInt(qEl.dataset.correct);
-      const selected = qEl.querySelector('input:checked');
-      const labels = qEl.querySelectorAll('.quiz-option');
-      labels.forEach(l => l.classList.remove('correct', 'incorrect'));
-      if (!selected) { allAnswered = false; return; }
-      const selectedVal = parseInt(selected.value);
-      const selectedLabel = selected.closest('.quiz-option');
-      if (selectedVal === correct) {
-        selectedLabel.classList.add('correct');
-      } else {
-        selectedLabel.classList.add('incorrect');
-        labels[correct].classList.add('correct');
-        allCorrect = false;
-      }
+  // ---------- Quiz flow ----------
+  const quizScreen = document.getElementById('quizScreen');
+  const quizProgressBar = document.getElementById('quizProgressBar');
+  const quizFraction = document.getElementById('quizFraction');
+  const quizQuestionText = document.getElementById('quizQuestionText');
+  const quizOptionsList = document.getElementById('quizOptionsList');
+  const quizActionBtn = document.getElementById('quizActionBtn');
+  const quizBottomBar = document.getElementById('quizBottomBar');
+  const feedbackBanner = document.getElementById('feedbackBanner');
+
+  let quizQuestions = [];
+  let qIndex = 0;
+  let selectedOption = null;
+  let answered = false;
+  let correctCount = 0;
+  let quizStartTime = null;
+
+  startQuizBtn.addEventListener('click', async () => {
+    const { data: quiz } = await supabase.from('quiz_questions').select('*').eq('module_id', currentModule.id).order('sort_order');
+    quizQuestions = quiz || [];
+    if (!quizQuestions.length) { alert('Esta lección aún no tiene preguntas de evaluación.'); return; }
+    qIndex = 0; correctCount = 0; quizStartTime = Date.now();
+    lessonModal.classList.add('hidden'); lessonModal.classList.remove('flex');
+    quizScreen.classList.remove('hidden'); quizScreen.classList.add('flex');
+    renderQuizStep();
+  });
+
+  document.getElementById('quizCloseBtn').addEventListener('click', () => {
+    quizScreen.classList.add('hidden'); quizScreen.classList.remove('flex');
+  });
+
+  function renderQuizStep() {
+    answered = false;
+    selectedOption = null;
+    feedbackBanner.classList.add('hidden');
+    quizBottomBar.classList.remove('hidden');
+
+    const q = quizQuestions[qIndex];
+    const total = quizQuestions.length;
+    quizProgressBar.style.width = `${(qIndex / total) * 100}%`;
+    quizFraction.textContent = `${qIndex + 1}/${total}`;
+    quizQuestionText.textContent = q.question;
+
+    quizOptionsList.innerHTML = q.options.map((opt, oi) => `
+      <button data-oi="${oi}" class="quiz-option w-full border-2 border-outline-variant rounded-xl p-md text-left bg-surface hover:bg-surface-container-low transition-colors font-body-lg text-body-lg text-on-surface flex items-center">
+        <span class="w-8 h-8 rounded-full border-2 border-outline-variant flex items-center justify-center mr-md text-secondary font-label-md flex-shrink-0 opt-num">${oi + 1}</span>
+        <span>${opt}</span>
+      </button>
+    `).join('');
+
+    quizOptionsList.querySelectorAll('.quiz-option').forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (answered) return;
+        quizOptionsList.querySelectorAll('.quiz-option').forEach(b => b.classList.remove('picked'));
+        btn.classList.add('picked');
+        selectedOption = parseInt(btn.dataset.oi);
+        quizActionBtn.disabled = false;
+        quizActionBtn.className = 'w-full bg-primary text-on-primary font-label-md uppercase py-sm rounded-full transition-all duration-200 active:scale-95';
+      });
     });
 
-    if (!allAnswered) {
-      quizFeedback.textContent = 'Responde todas las preguntas antes de verificar.';
-      quizFeedback.className = 'text-label-sm font-bold mt-sm text-secondary';
-      quizFeedback.classList.remove('hidden');
-      return;
-    }
+    quizActionBtn.disabled = true;
+    quizActionBtn.textContent = 'Comprobar';
+    quizActionBtn.className = 'w-full bg-surface-container-high text-secondary font-label-md uppercase py-sm rounded-full opacity-60 cursor-not-allowed transition-all';
+    quizActionBtn.onclick = checkAnswer;
+  }
 
-    if (allCorrect) {
-      quizFeedback.textContent = '¡Correcto! Ya puedes marcar la lección como completada.';
-      quizFeedback.className = 'text-label-sm font-bold mt-sm text-primary';
-      quizFeedback.classList.remove('hidden');
-      quizPassed = true;
-      completeBtn.disabled = false;
-      completeBtn.textContent = 'Marcar como completado';
-      completeBtn.classList.remove('opacity-50');
-      checkQuizBtn.textContent = 'Respuestas correctas ✓';
-      checkQuizBtn.disabled = true;
+  function checkAnswer() {
+    if (selectedOption === null || answered) return;
+    answered = true;
+    const q = quizQuestions[qIndex];
+    const isCorrect = selectedOption === q.correct_index;
+    if (isCorrect) correctCount++;
+
+    const buttons = quizOptionsList.querySelectorAll('.quiz-option');
+    buttons.forEach(b => {
+      const oi = parseInt(b.dataset.oi);
+      b.classList.remove('picked');
+      if (oi === q.correct_index) b.classList.add('correct');
+      else if (oi === selectedOption) b.classList.add('incorrect');
+    });
+
+    quizBottomBar.classList.add('hidden');
+    const banner = feedbackBanner;
+    const iconWrap = document.getElementById('feedbackIconWrap');
+    const icon = document.getElementById('feedbackIcon');
+    const title = document.getElementById('feedbackTitle');
+    const text = document.getElementById('feedbackText');
+    const continueBtn = document.getElementById('feedbackContinueBtn');
+
+    if (isCorrect) {
+      banner.className = 'feedback-banner fixed bottom-0 left-0 w-full border-t-2 p-container-margin-mobile md:px-container-margin-desktop md:py-md shadow-[0_-4px_20px_rgba(0,0,0,0.08)] z-10 bg-green-50 border-green-300';
+      icon.className = 'material-symbols-outlined fill text-[32px] text-green-600';
+      icon.textContent = 'check_circle';
+      title.className = 'font-headline-md text-headline-md mb-xs text-green-700';
+      title.textContent = '¡Correcto!';
+      text.className = 'font-body-md text-body-md opacity-90 text-green-700';
+      text.textContent = 'Bien hecho, sigue así.';
+      continueBtn.className = 'w-full sm:w-auto text-white font-headline-sm text-headline-sm uppercase py-sm px-xl rounded-xl transition-all duration-150 active:translate-y-[2px] bg-green-600 hover:bg-green-700';
     } else {
-      quizFeedback.textContent = 'Algunas respuestas no son correctas. Revisa lo marcado en verde e inténtalo de nuevo.';
-      quizFeedback.className = 'text-label-sm font-bold mt-sm text-error';
-      quizFeedback.classList.remove('hidden');
+      banner.className = 'feedback-banner fixed bottom-0 left-0 w-full border-t-2 p-container-margin-mobile md:px-container-margin-desktop md:py-md shadow-[0_-4px_20px_rgba(0,0,0,0.08)] z-10 bg-error-container border-error';
+      icon.className = 'material-symbols-outlined fill text-[32px] text-error';
+      icon.textContent = 'cancel';
+      title.className = 'font-headline-md text-headline-md mb-xs text-on-error-container';
+      title.textContent = 'No es correcto';
+      text.className = 'font-body-md text-body-md opacity-90 text-on-error-container';
+      text.textContent = `La respuesta correcta es: ${q.options[q.correct_index]}`;
+      continueBtn.className = 'w-full sm:w-auto text-white font-headline-sm text-headline-sm uppercase py-sm px-xl rounded-xl transition-all duration-150 active:translate-y-[2px] bg-primary hover:bg-primary-container';
     }
+    banner.classList.remove('hidden');
+    continueBtn.onclick = goToNext;
+  }
+
+  function goToNext() {
+    if (qIndex + 1 < quizQuestions.length) {
+      qIndex++;
+      renderQuizStep();
+    } else {
+      quizProgressBar.style.width = '100%';
+      showResults();
+    }
+  }
+
+  // ---------- Results screen ----------
+  const resultsScreen = document.getElementById('resultsScreen');
+  function showResults() {
+    quizScreen.classList.add('hidden'); quizScreen.classList.remove('flex');
+    const total = quizQuestions.length;
+    const pct = Math.round((correctCount / total) * 100);
+    const passed = (correctCount / total) >= PASS_THRESHOLD;
+    const elapsedSec = Math.round((Date.now() - quizStartTime) / 1000);
+    const mins = Math.floor(elapsedSec / 60);
+    const secs = elapsedSec % 60;
+
+    document.getElementById('resultsCircle').setAttribute('stroke-dasharray', `${pct}, 100`);
+    document.getElementById('resultsCircle').setAttribute('stroke', passed ? '#960022' : '#906f6e');
+    document.getElementById('resultsPct').textContent = `${pct}%`;
+    document.getElementById('resultsFraction').textContent = `${correctCount}/${total} Correctas`;
+    document.getElementById('resultsAccuracy').textContent = `${pct}%`;
+    document.getElementById('resultsTime').textContent = `${mins}m ${secs}s`;
+    document.getElementById('resultsHeadline').textContent = passed ? '¡Evaluación Aprobada!' : 'Sigue Practicando';
+    document.getElementById('resultsBadge').classList.toggle('hidden', !passed);
+    document.getElementById('resultsBadge').classList.toggle('flex', passed);
+
+    const finalizeBtn = document.getElementById('finalizeBtn');
+    finalizeBtn.textContent = passed ? 'Finalizar y Continuar' : 'Necesitas 80% para avanzar';
+    finalizeBtn.disabled = !passed;
+    finalizeBtn.classList.toggle('opacity-50', !passed);
+    finalizeBtn.classList.toggle('cursor-not-allowed', !passed);
+    finalizeBtn.onclick = passed ? finalizeLesson : null;
+
+    resultsScreen.classList.remove('hidden'); resultsScreen.classList.add('flex');
+  }
+
+  document.getElementById('retryQuizBtn').addEventListener('click', () => {
+    resultsScreen.classList.add('hidden'); resultsScreen.classList.remove('flex');
+    qIndex = 0; correctCount = 0; quizStartTime = Date.now();
+    quizScreen.classList.remove('hidden'); quizScreen.classList.add('flex');
+    renderQuizStep();
   });
 
-  document.getElementById('closeLessonBtn').addEventListener('click', () => {
-    modal.classList.add('hidden'); modal.classList.remove('flex');
-  });
-
-  completeBtn.addEventListener('click', async () => {
-    if (!currentModule || completedSet.has(currentModule.id) || !quizPassed) return;
-    const { data, error } = await supabase.rpc('complete_module', { p_module_id: currentModule.id });
+  async function finalizeLesson() {
+    const { error } = await supabase.rpc('complete_module', { p_module_id: currentModule.id });
     if (error) { alert('Error al guardar el progreso: ' + error.message); return; }
-    modal.classList.add('hidden'); modal.classList.remove('flex');
     window.location.reload();
-  });
+  }
 })();
 </script>
 </body></html>
-Contenido enriquecido + quiz interactivo módulo 1'
